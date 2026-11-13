@@ -1,16 +1,24 @@
-# HC Nefro v2.1: historias clínicas de Nefrología
+# HC Nefro v2.2: historias clínicas de Nefrología
 
 ## Actualizar (si ya la tienes instalada)
 1. **Antes de nada:** en la app → Ajustes → **Exportar respaldo**.
 2. Descomprime el zip → carpeta `hcnefro`.
 3. En tu repo de GitHub: entra a la carpeta `hcnefro` → **Add file → Upload files** → arrastra **todos los archivos** de la carpeta (reemplazan a los anteriores) → Commit.
-4. Espera 1–2 minutos. En el iPad abre la app con internet, ciérrala del todo y vuelve a abrirla. En Ajustes debe decir **HC Nefro v2.1**.
+4. Espera 5–10 minutos (lo que tarda GitHub en publicar). En el iPad abre la app con internet, ciérrala del todo y vuelve a abrirla; si aún dice la versión anterior, repítelo una vez más. Desde la v2.2 las siguientes actualizaciones entran a la primera. En Ajustes debe decir **HC Nefro v2.2**.
 5. Tus datos se conservan y se pasan solos al formato nuevo (el perfil inmunológico se une al laboratorio).
 
 ## Instalar por primera vez
 1. Sube la carpeta `hcnefro` completa al repo (Add file → Upload files → Commit).
 2. En el iPad (Safari): `https://TU-USUARIO.github.io/NOMBRE-DEL-REPO/hcnefro/` → Compartir → Agregar a pantalla de inicio.
 3. Ábrela una vez con internet. Ajustes → “Elaborado por”.
+
+## Qué cambió en la v2.2
+- **Paciente trasplantado:** al crear la HC, tercera opción **🔁 Trasplantado**. Pestaña **Trasplante**: fecha del trasplante, donante, detalle y **regímenes de inmunosupresión** (una fila por protocolo: fase, fármacos y dosis, desde, hasta, motivo de cambio).
+  - En el Word: tabla de labs con la columna vertical **TX RENAL · fecha** que separa pre y post (por defecto creatinina, proteinuria 24 h y nivel de tacrolimus) y la tabla **Regímenes de inmunosupresión**. El trasplante sale también en Antecedentes y en la nota de ingreso.
+  - El lector del ESSI reconoce el **nivel de tacrolimus**.
+- **Todos los pulsos en la tabla:** las columnas de pulsos ya no se recortan con la fecha “Desde”.
+- **Partir de una HC antigua:** ahora lee la tabla de labs vertical (la que hace la app desde la v2.0) con sus pulsos, la columna del trasplante, los valores en negrita, el tamizaje y la tabla de inmunosupresión. Ya no confunde los títulos de las tablas con informes.
+- **Actualizaciones:** la app carga siempre la versión más nueva cuando hay internet (sin internet sigue funcionando con la copia guardada).
 
 ## Qué cambió en la v2.1
 - **Cambiar DNI:** en Filiación (junto al DNI) o en Pacientes, botón **Cambiar DNI**. Se mueven también sus HC, labs y pulsos. Si el DNI nuevo ya es de otro paciente, no lo cambia y te avisa.

@@ -63,8 +63,9 @@ function ask(msg,ok='Sí, continuar'){return new Promise(res=>{const o=document.
 /* ---------- modelos ---------- */
 function newPatient(dni,nombre){return {dni,nombre,fnac:'',edad:'',sexo:'',natural:'',procedencia:'',ocupacion:'',civil:'',familiar:'',telefono:'',religion:'',grupo:'',
   ant:{parto:'NACIDO DE PARTO VAGINAL',inmun:'REFIERE INMUNIZACIONES COMPLETAS',covid:'',enf:{DM:'NO',HTA:'NO',TBC:'NO',ASMA:'NO',LES:'NO'},otras:'',quir:'',med:'',alerg:'NIEGA',transf:'',proc:[],hosp:''},
-  labs:[],pulsos:[],inmuno:[],tamiz:{},biopsia:{fecha:'',texto:''},informes:[],updated:Date.now()}}
+  labs:[],pulsos:[],inmuno:[],tamiz:{},biopsia:{fecha:'',texto:''},informes:[],tx:{fecha:'',donante:'',det:'',regs:[]},updated:Date.now()}}
 function lastHC(dni,exceptId){return Object.values(DB.hcs).filter(h=>h.dni===dni&&h.id!==exceptId).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||b.created-a.created)[0]}
+function tipoTxt(t,f){return f==='e'?(t==='pulso'?'💉 PULSO':t==='tx'?'🔁 TRASPLANTADO':'🩺 GENERAL'):(t==='pulso'?'Pulso':t==='tx'?'Trasplantado':'General')}
 function newHC(dni,tipo){const prev=lastHC(dni);const f=todayISO();
   const hc={id:uid(),dni,tipo,fechaIng:f,fecha:f,ingresaPor:tipo==='pulso'?'CONSULTORIO EXTERNO':'EMERGENCIA',informante:'PACIENTE',elaborado:DB.settings.autor,
     tiempo:'',sintomas:'',hea:'',fb:{orinas:'CONSERVADAS',heces:'CONSERVADAS',sed:'CONSERVADA',apetito:'CONSERVADO',sueno:'CONSERVADO'},
@@ -84,8 +85,8 @@ const CATS=[['hem','Hemograma',['LEU','SEG','ABS','LINF','MONO','EOS','HB','HTO'
  ['ori','Examen de orina',OKEYS],['hep','Perfil hepático',['TGO','TGP','FA','GGT','BT','BD','BI','PT','ALB','GLOB','DHL','CPK']],['lip','Lípidos',['COLEST','TRIG','HDL','LDL']],
  ['met','Metabólico / endocrino',['GLU','HBA1C','TSH','T4L','T3','PTH','VITD','BNP']],['inf','Inflamación',['PCR','PCT','VSG']],['anem','Perfil de anemia',['FE','TRANSF','FERR','B12','FOL']],
  ['inm','Inmunología',[]],['sero','Serologías',['HBSAG','HBC','HBS','VHC','VIH','VDRL','TREP','HAVIGM','CMVG','CMVM','TOXG','TOXM','RUBG','RUBM','HTLV','CHAGAS']],
- ['tum','Marcadores tumorales',['CYFRA','CA125','CA199','CA153','AFP','CEA','PSA']],['aga','Gases arteriales',[]],['otr','Otros',[]]];
-const RLAB={LEU:'Leucocitos (/mm³)',SEG:'Segmentados (%)',ABS:'Abastonados (%)',LINF:'Linfocitos (%)',MONO:'Monocitos (%)',EOS:'Eosinófilos (%)',HB:'Hemoglobina (g/dL)',HTO:'Hematocrito (%)',VCM:'VCM (fL)',PLAQ:'Plaquetas (/mm³)',VSG:'VSG (mm/h)',
+ ['tx','Inmunosupresores',['TACRO']],['tum','Marcadores tumorales',['CYFRA','CA125','CA199','CA153','AFP','CEA','PSA']],['aga','Gases arteriales',[]],['otr','Otros',[]]];
+const RLAB={TACRO:'Nivel de tacrolimus (ng/mL)',LEU:'Leucocitos (/mm³)',SEG:'Segmentados (%)',ABS:'Abastonados (%)',LINF:'Linfocitos (%)',MONO:'Monocitos (%)',EOS:'Eosinófilos (%)',HB:'Hemoglobina (g/dL)',HTO:'Hematocrito (%)',VCM:'VCM (fL)',PLAQ:'Plaquetas (/mm³)',VSG:'VSG (mm/h)',
  INR:'INR',TP:'TP (s)',TTP:'TTPa (s)',FIB:'Fibrinógeno (mg/dL)',GLU:'Glucosa (mg/dL)',UREA:'Urea (mg/dL)',CREA:'Creatinina (mg/dL)',AU:'Ácido úrico (mg/dL)',NA:'Sodio (mEq/L)',K:'Potasio (mEq/L)',CL:'Cloro (mEq/L)',
  CA:'Calcio (mg/dL)',CAI:'Calcio iónico (mmol/L)',P:'Fósforo (mg/dL)',MG:'Magnesio (mg/dL)',B2M:'β2-microglobulina (mg/L)',PCR:'PCR (mg/dL)',PCT:'Procalcitonina (ng/mL)',DHL:'DHL (U/L)',CPK:'CPK (U/L)',
  FERR:'Ferritina (ng/mL)',HBA1C:'HbA1c (%)',VITD:'Vitamina D (ng/mL)',TGO:'TGO (U/L)',TGP:'TGP (U/L)',FA:'Fosfatasa alcalina (U/L)',GGT:'GGT (U/L)',BT:'Bilirrubina total (mg/dL)',BD:'Bilirrubina directa (mg/dL)',
@@ -95,7 +96,7 @@ const RLAB={LEU:'Leucocitos (/mm³)',SEG:'Segmentados (%)',ABS:'Abastonados (%)'
  T4L:'T4 libre (ng/dL)',TSH:'TSH (µUI/mL)',T3:'T3 (ng/dL)',PTH:'PTH (pg/mL)',BNP:'NT-proBNP (pg/mL)',FE:'Hierro sérico (µg/dL)',TRANSF:'Transferrina (mg/dL)',B12:'Vitamina B12 (pg/mL)',FOL:'Ácido fólico (ng/mL)',
  C3:'C3 (mg/dL)',C4:'C4 (mg/dL)',IGG:'IgG (mg/dL)',IGA:'IgA (mg/dL)',IGM:'IgM (mg/dL)',IGE:'IgE (UI/mL)',OLEU:'Leucocitos (x campo)',OHEM:'Hematíes (x campo)',OPROT:'Proteínas',ODENS:'Densidad',OPH:'pH',
  OBACT:'Bacterias',OCIL:'Cilindros',OCEL:'Células epiteliales',OCOLOR:'Color',OASP:'Aspecto',OTHEV:'Thevenon',OCRIS:'Cristales'};
-const NIAB={CREA:'CREA',GLU:'GLU',AU:'AU',CA:'CA',CAI:'CAI',P:'P',MG:'MG',FIB:'FIB',FERR:'FERRITINA',FA:'FA',PT:'PT',ALB:'ALB',LAC:'LAC',PROT24:'PROT 24H',CREA24:'CREAT 24H',MALB:'MICROALB 24H',
+const NIAB={TACRO:'TAC',CREA:'CREA',GLU:'GLU',AU:'AU',CA:'CA',CAI:'CAI',P:'P',MG:'MG',FIB:'FIB',FERR:'FERRITINA',FA:'FA',PT:'PT',ALB:'ALB',LAC:'LAC',PROT24:'PROT 24H',CREA24:'CREAT 24H',MALB:'MICROALB 24H',
  DEPCR:'DEP CREAT',RPC:'IPC',OLEU:'LEU',OHEM:'HEM',OPROT:'PROT',ODENS:'DENS',OPH:'PH',OBACT:'BACT',OCIL:'CIL',OCEL:'CEL EPIT',OCOLOR:'COLOR',OASP:'ASPECTO',OTHEV:'THEVENON',OCRIS:'CRISTALES',
  COLEST:'COL',TRIG:'TG',FE:'FE',TRANSF:'TRANSF',B12:'B12',FOL:'FOLATO',B2M:'B2M',PCO2:'PCO2',PO2:'PO2',HCO3:'HCO3',SAT:'SAT',FIO2:'FIO2',PAFI:'PAFI',AG:'AG',KAGA:'K',NAAGA:'NA',CLAGA:'CL'};
 const PCT_K=['SEG','ABS','LINF','MONO','EOS'];
@@ -110,8 +111,9 @@ const TBLT={main:'LABORATORIO',ori:'EXAMEN DE ORINA',inm:'INMUNOLOGÍA Y SEROLOG
 function labMap(p,hasta){const M={};p.labs.forEach(l=>{if(!l.fecha||(hasta&&l.fecha>hasta))return;const m=M[l.fecha]=M[l.fecha]||{items:{},fl:{},nota:[]};
   Object.keys(l.items||{}).forEach(k=>{const v=String(l.items[k]??'').trim();if(v){m.items[k]=v;if(l.fl&&l.fl[k])m.fl[k]=l.fl[k]}});if((l.nota||'').trim())m.nota.push(l.nota.trim())});return M}
 const PRESETS={pulso:{n:'💉 Pulso',d:'Creatinina, proteinuria 24 h y albúmina, con las columnas de los pulsos',keys:['CREA','PROT24','ALB'],infs:false},
+  tx:{n:'🔁 Trasplante',d:'Creatinina, proteinuria 24 h y nivel de tacrolimus, con la columna del trasplante',keys:['CREA','PROT24','TACRO'],infs:false},
   estudio:{n:'🩺 Estudio',d:'Todo lo que hay en esas fechas, con imágenes e informes',keys:null,infs:true}};
-function selOf(hc){if(!hc.sel)hc.sel={preset:hc.tipo==='pulso'?'pulso':'estudio',keys:null,off:[],infs:null,desde:'',pul:true};return hc.sel}
+function selOf(hc){if(!hc.sel)hc.sel={preset:hc.tipo==='pulso'?'pulso':hc.tipo==='tx'?'tx':'estudio',keys:null,off:[],infs:null,desde:'',pul:true};return hc.sel}
 function presentKeys(p,hc){const S=selOf(hc),M=labMap(p,hc.fecha),s=new Set();Object.keys(M).forEach(f=>{if(S.desde&&f<S.desde)return;Object.keys(M[f].items).forEach(k=>s.add(k))});return [...s].sort(keyCmp)}
 function selKeys(p,hc){const S=selOf(hc);if(S.keys)return S.keys.slice();const pk=presentKeys(p,hc),P=PRESETS[S.preset]||PRESETS.estudio;return P.keys?P.keys.filter(k=>pk.includes(k)):pk}
 function infsIn(p,hc){const S=selOf(hc);return p.informes.filter(r=>(r.titulo||'').trim()||(r.texto||'').trim()).filter(r=>(!r.fecha||r.fecha<=hc.fecha)&&(!S.desde||!r.fecha||r.fecha>=S.desde)).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))}
@@ -125,7 +127,8 @@ function labBuild(p,hc){const S=selOf(hc),keys=selKeys(p,hc),M=labMap(p,hc.fecha
   const G={main:[],ori:[],inm:[]};keys.slice().sort(keyCmp).forEach(k=>G[tblOf(k)].push(k));const tables=[];
   ['main','ori','inm'].forEach(g=>{const ks=G[g];if(!ks.length)return;const ds=selDates(p,hc,ks);
     const cols=ds.map(f=>({t:'d',f,ord:f+'0'}));
-    if(g==='main'&&S.pul)p.pulsos.filter(x=>x.fi&&(x.id===hc.pulsoId||(x.fi<=hc.fecha&&(!S.desde||x.fi>=S.desde)))).forEach(x=>cols.push({t:'p',f:x.fi,txt:pulLabel(p,x),ord:x.fi+'1'}));
+    if(g==='main'&&S.pul)p.pulsos.filter(x=>x.fi&&(x.id===hc.pulsoId||x.fi<=hc.fecha)).forEach(x=>cols.push({t:'p',f:x.fi,txt:pulLabel(p,x),ord:x.fi+'1'}));
+    if(g==='main'&&p.tx&&p.tx.fecha&&(hc.tipo==='tx'||S.preset==='tx')&&p.tx.fecha<=hc.fecha)cols.push({t:'p',f:p.tx.fecha,txt:'TX RENAL'+(p.tx.donante?' '+p.tx.donante.replace(/^DONANTE\s*/,''):'')+' · '+d6(p.tx.fecha),ord:p.tx.fecha+'1'});
     if(!ds.length)return;cols.sort((a,b)=>a.ord.localeCompare(b.ord));
     tables.push({g,title:TBLT[g],keys:ks.filter(k=>ds.some(f=>M[f].items[k])),cols,val:(k,f)=>M[f]?{v:M[f].items[k]||'',b:!!M[f].fl[k]}:{v:'',b:false}})});
   const notas=Object.keys(M).filter(f=>(!S.desde||f>=S.desde)&&!S.off.includes(f)&&M[f].nota.length).sort().map(f=>fmtD(f)+': '+M[f].nota.join(' / '));
@@ -151,7 +154,7 @@ function migrate(d){Object.values(d.patients||{}).forEach(p=>{p.labs=p.labs||[];
     (p.inmuno||[]).forEach(r=>{if(!r.fecha)return;let L=p.labs.find(x=>x.fecha===r.fecha);if(!L){L={id:r.id||uid(),fecha:r.fecha,items:{},fl:{},nota:'',created:r.created||Date.now()};p.labs.push(L)}
       Object.keys(r.items||{}).forEach(k=>{if(String(r.items[k]||'').trim()&&!L.items[k])L.items[k]=r.items[k]})});p.inmuno=[];
     p.ant=p.ant||{};if(p.ant.hosp==null)p.ant.hosp='';p.pulsos=p.pulsos||[];p.pulsos.forEach(x=>{if(x.num==null)x.num=''});p.tamiz=p.tamiz||{};
-    p.informes=p.informes||[];p.informes.forEach(r=>{if(r.res==null)r.res='';if(r.img==null)r.img=IMG_RE.test(deacc(r.titulo||''))});delete p.cols});
+    p.tx=p.tx||{fecha:'',donante:'',det:'',regs:[]};p.tx.regs=p.tx.regs||[];p.informes=p.informes||[];p.informes.forEach(r=>{if(r.res==null)r.res='';if(r.img==null)r.img=IMG_RE.test(deacc(r.titulo||''))});delete p.cols});
   Object.values(d.hcs||{}).forEach(h=>{if(!h.ni)h.ni={basal:'',plan:'',ind:''}});d.ver=2;return d}
 
 /* ---------- documento (bloques → Word y TXT) ---------- */
@@ -165,6 +168,7 @@ function docBlocks(hc){
   T('FUNCIONES BIOLÓGICAS:');B.push({t:'bul',items:FBK.map(([k,l])=>l+': '+(hc.fb[k]||''))});
   T('ANTECEDENTES');B.push({t:'sub',x:'- Antecedentes personales:'},{t:'bul',items:[A.parto,A.inmun,A.covid&&('VACUNAS COVID: '+A.covid)].filter(Boolean)});
   B.push({t:'sub',x:'- Enfermedades médicas previas:'},{t:'p',x:ENFS.map(e=>e+' ('+(A.enf[e]||'NO')+')').join(', ')});if(lines(A.otras).length)B.push({t:'bul',items:lines(A.otras)});
+  if(p.tx&&p.tx.fecha)B.push({t:'kp',k:'- Trasplante renal: ',x:fmtD(p.tx.fecha)+(p.tx.donante?', '+p.tx.donante:'')+(p.tx.det.trim()?'. '+p.tx.det.trim():'')});
   B.push({t:'sub',x:'- Hospitalizaciones previas:'},lines(A.hosp).length?{t:'bul',items:lines(A.hosp)}:{t:'p',x:'NIEGA'});
   B.push({t:'sub',x:'- Cirugías previas:'},lines(A.quir).length?{t:'bul',items:lines(A.quir)}:{t:'p',x:'NIEGA'});
   const PR=(A.proc||[]).filter(x=>x.n.trim());if(PR.length)B.push({t:'sub',x:'- Procedimientos previos:'},{t:'bul',items:PR.map(x=>(x.f.trim()?x.f.trim()+': ':'')+x.n.trim()+(x.d.trim()?' — '+x.d.trim():''))});
@@ -174,6 +178,7 @@ function docBlocks(hc){
   const lb=labBuild(p,hc);lb.tables.forEach(t=>B.push({t:'sub',x:t.title},{t:'vtab',tb:t}));if(lb.notas.length)B.push({t:'bul',items:lb.notas});
   if(hc.tipo==='pulso'||p.pulsos.some(x=>x.fi&&x.fi<=hc.fecha)){const act=p.pulsos.find(x=>x.id===hc.pulsoId);const prev=cfmTotal(p,act?act.fi:hc.fecha,false),tot=cfmTotal(p,hc.fecha,true);
     const L=[];if(act)L.push('PULSO ACTUAL: '+pulsoTitle(p,act)+' ('+fechasPalabras(act.fi,act.ff)+').');if(tot)L.push('DOSIS ACUMULADA DE CICLOFOSFAMIDA: '+fmtG(prev)+' PREVIA'+(act&&act.cfm?' / '+fmtG(tot)+' INCLUYENDO EL PULSO ACTUAL':'')+'.');if(L.length)B.push({t:'note',items:L})}
+  const RG=txRegs(p).filter(r=>!r.desde||r.desde<=hc.fecha);if(hc.tipo==='tx'&&RG.length)B.push({t:'sub',x:'REGÍMENES DE INMUNOSUPRESIÓN'},{t:'grid',cols:['FASE / PROTOCOLO','FÁRMACOS Y DOSIS','DESDE','HASTA','MOTIVO DE CAMBIO'],w:[1700,3700,1050,1050,2138],rows:RG.map(r=>[up(r.fase),up(r.farm),fmtD(r.desde),r.hasta?fmtD(r.hasta):(r.desde?'A LA FECHA':''),up(r.motivo)])});
   const tz=TAMIZ.filter(k=>(p.tamiz[k]||{}).r);if(tz.length&&hc.tipo==='pulso'){B.push({t:'sub',x:'TAMIZAJE PRE-INMUNOSUPRESIÓN'},{t:'grid',cols:['EXAMEN','RESULTADO','FECHA'],rows:tz.map(k=>[k,up(p.tamiz[k].r),fmtD(p.tamiz[k].f)])})}
   if(p.biopsia.texto.trim()){B.push({t:'sub',x:'BIOPSIA RENAL'+(p.biopsia.fecha?' '+fmtD(p.biopsia.fecha):'')+':'});lines(p.biopsia.texto).forEach(l=>B.push({t:'p',x:l}))}
   const ids=selInfs(p,hc),inf=infsIn(p,hc).filter(r=>ids.includes(r.id));
@@ -184,6 +189,7 @@ function docBlocks(hc){
   T('IMPRESIÓN DIAGNÓSTICA');B.push({t:'num',items:lines(hc.dx).map(x=>x.replace(/^\s*\d+\s*[.)\-]*\s*/,''))});
   return B;
 }
+function txRegs(p){return ((p.tx&&p.tx.regs)||[]).filter(r=>(r.farm||'').trim()||(r.fase||'').trim()).slice().sort((a,b)=>(a.desde||'9').localeCompare(b.desde||'9'))}
 function fmtG(mg){return (mg>=1000?(Math.round(mg/100)/10)+' G':mg+' MG')}
 function vtabText(t){const out=[];t.cols.forEach(c=>{if(c.t==='p'){out.push('*** '+c.txt+' ***');return}
   const v=t.keys.map(k=>{const x=t.val(k,c.f).v;return x?abbr(k)+' '+x+(PCT_K.includes(k)&&!/%$/.test(x)?'%':''):''}).filter(Boolean);if(v.length)out.push(fmtD(c.f)+': '+v.join(', '))});return out}
@@ -206,7 +212,7 @@ function niText(hc){const p=DB.patients[hc.dni],A=p.ant,N=niOf(hc),L=[];const e=
   if(p.ocupacion)f.push('OCUPACIÓN '+p.ocupacion);if(p.civil)f.push('ESTADO CIVIL '+p.civil);if(p.religion)f.push('RELIGIÓN '+p.religion);
   L.push(f.join(', ')+'.'+(N.basal.trim()?' ESTADO BASAL '+dot(N.basal.trim().replace(/^ESTADO BASAL:?\s*/i,'')):''));
   L.push('ANTECEDENTES:');const med=[...ENFS.filter(x=>A.enf[x]==='SÍ'),...lines(A.otras)];L.push('MÉDICOS: '+(med.length?dot(med.join(', ')):'NIEGA.'));
-  const qx=[...lines(A.quir),...(A.proc||[]).filter(x=>x.n.trim()).map(x=>x.n.trim()+(x.d.trim()?' ('+x.d.trim()+')':'')+(x.f.trim()?' '+x.f.trim():''))];L.push('QUIRÚRGICOS: '+(qx.length?qx.map(dot).join(' '):'NIEGA.'));
+  const qx=[...(p.tx&&p.tx.fecha?['TRASPLANTE RENAL '+fmtD(p.tx.fecha)+(p.tx.donante?' ('+p.tx.donante+')':'')]:[]),...lines(A.quir),...(A.proc||[]).filter(x=>x.n.trim()).map(x=>x.n.trim()+(x.d.trim()?' ('+x.d.trim()+')':'')+(x.f.trim()?' '+x.f.trim():''))];L.push('QUIRÚRGICOS: '+(qx.length?qx.map(dot).join(' '):'NIEGA.'));
   L.push('HOSPITALIZACIONES: '+(lines(A.hosp).length?lines(A.hosp).map(dot).join(' '):'NIEGA.'));L.push('ALERGIAS: '+dot(A.alerg||'NIEGA'));
   if(A.transf.trim())L.push('TRANSFUSIONES: '+dot(A.transf));L.push('MEDICACIÓN HABITUAL: '+(lines(A.med).length?lines(A.med).map(dot).join(' '):'NIEGA.'));
   L.push('HISTORIA DE LA ENFERMEDAD:');const te=[hc.tiempo&&'TIEMPO DE ENFERMEDAD: '+dot(hc.tiempo),hc.sintomas&&'SÍNTOMAS PRINCIPALES: '+dot(hc.sintomas)].filter(Boolean);if(te.length)L.push(te.join(' '));if(hc.hea.trim())L.push(hc.hea.trim());
@@ -245,6 +251,8 @@ function onInput(ev){const t=ev.target;if(!CUR||!CUR.hc)return;if(ev.type==='cha
   if(d.selinf){const S=selOf(CUR.hc);if(!S.infs)S.infs=selInfs(p,CUR.hc);S.infs=t.checked?[...new Set([...S.infs,d.selinf])]:S.infs.filter(x=>x!==d.selinf);touch();return rerender()}
   if(d.pul){const x=p.pulsos.find(y=>y.id===d.pul);x[d.k]=d.k==='esquema'||d.k==='nota'?up(t.value):d.k==='num'?t.value.replace(/\D/g,''):t.value;touch();if(ev.type==='change'&&(d.k==='fi'||d.k==='num'))rerender();return}
   if(d.tz){p.tamiz[d.tz]=p.tamiz[d.tz]||{r:'',f:''};p.tamiz[d.tz][d.k]=d.k==='r'?up(t.value):t.value;return touch()}
+  if(d.txf){p.tx[d.txf]=d.txf==='fecha'?t.value:up(t.value);touch();if(ev.type==='change'&&t.tagName==='SELECT')rerender();return}
+  if(d.reg){const r=p.tx.regs.find(y=>y.id===d.reg);r[d.k]=(d.k==='desde'||d.k==='hasta')?t.value:up(t.value);return touch()}
   if(d.proc){const x=(p.ant.proc||[]).find(y=>y.id===d.proc);x[d.k]=up(t.value);return touch()}
   if(d.inf){const r=p.informes.find(y=>y.id===d.inf);r[d.k]=d.k==='img'?t.checked:d.k==='fecha'?t.value:up(t.value);return touch()}
 }
@@ -259,14 +267,15 @@ function backupBanner(){if(!Object.keys(DB.hcs).length)return'';const lb=DB.sett
 function vInicio(){const hs=Object.values(DB.hcs).sort((a,b)=>b.updated-a.updated).slice(0,30);
   return backupBanner()+`<div class="row" style="margin-bottom:12px"><button class="btn pri" onclick="go('nueva',{q:'',modo:null})">+ Nueva historia clínica</button></div>
   ${hs.map(h=>{const p=DB.patients[h.dni]||{nombre:'?'};const pu=h.pulsoId&&p.pulsos?p.pulsos.find(x=>x.id===h.pulsoId):null;
-    return `<div class="card pt" style="cursor:pointer" onclick="go('hc',{hid:'${h.id}'})"><div><div class="nm">${esc(p.nombre)}</div><div class="muted">DNI ${esc(h.dni)} · ${fmtD(h.fecha)} · ${h.tipo==='pulso'?(pu?esc(ordinalOf(p,pu))+' PULSO':'PULSO'):'GENERAL'}</div></div><div class="row"><span class="badge ${h.tipo==='pulso'?'b-ok':'b-alta'}">${h.tipo==='pulso'?'Pulso':'General'}</span><button class="btn sm bad" onclick="event.stopPropagation();delHC('${h.id}')">✕</button></div></div>`}).join('')||'<div class="card muted">Aún no hay historias. Toca “Nueva historia clínica”.</div>'}`}
+    return `<div class="card pt" style="cursor:pointer" onclick="go('hc',{hid:'${h.id}'})"><div><div class="nm">${esc(p.nombre)}</div><div class="muted">DNI ${esc(h.dni)} · ${fmtD(h.fecha)} · ${h.tipo==='pulso'?(pu?esc(ordinalOf(p,pu))+' PULSO':'PULSO'):h.tipo==='tx'?'TRASPLANTADO':'GENERAL'}</div></div><div class="row"><span class="badge ${h.tipo==='pulso'?'b-ok':'b-alta'}">${tipoTxt(h.tipo)}</span><button class="btn sm bad" onclick="event.stopPropagation();delHC('${h.id}')">✕</button></div></div>`}).join('')||'<div class="card muted">Aún no hay historias. Toca “Nueva historia clínica”.</div>'}`}
 function vNueva(){const modo=R.modo;
   if(!modo)return `<div class="card"><h2>¿A qué viene el paciente?</h2><p class="muted">Según esto la app te pide lo que corresponde, sobre todo los análisis previos.</p>
    <div class="grid w2" style="margin-top:12px"><button class="btn pri" style="min-height:90px;font-size:18px" onclick="R.modo='pulso';render()">💉 Pulso<br><span style="font-size:13px;font-weight:400">MTP / ciclofosfamida / rituximab…</span></button>
-   <button class="btn" style="min-height:90px;font-size:18px" onclick="R.modo='general';render()">🩺 Estudio / otro<br><span style="font-size:13px;font-weight:400">GMN, ERC descompensada, etc.</span></button></div></div>`;
+   <button class="btn" style="min-height:90px;font-size:18px" onclick="R.modo='general';render()">🩺 Estudio / otro<br><span style="font-size:13px;font-weight:400">GMN, ERC descompensada, etc.</span></button>
+   <button class="btn" style="min-height:90px;font-size:18px" onclick="R.modo='tx';render()">🔁 Trasplantado<br><span style="font-size:13px;font-weight:400">Labs pre/post trasplante + inmunosupresión</span></button></div></div>`;
   const q=R.q.trim(),ql=deacc(q);const res=q?Object.values(DB.patients).filter(p=>p.dni.includes(q)||deacc(p.nombre).includes(ql)).slice(0,15):[];const isDoc=/^[0-9A-Za-z]{6,12}$/.test(q)&&/\d/.test(q);
   CUR={mount(){const i=$('#q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}};
-  return `<div class="card"><div class="pt"><h2 style="margin:0">Nueva HC · ${modo==='pulso'?'💉 Pulso':'🩺 Estudio / otro'}</h2><button class="btn sm" onclick="R.modo=null;render()">Cambiar</button></div>
+  return `<div class="card"><div class="pt"><h2 style="margin:0">Nueva HC · ${modo==='pulso'?'💉 Pulso':modo==='tx'?'🔁 Trasplantado':'🩺 Estudio / otro'}</h2><button class="btn sm" onclick="R.modo=null;render()">Cambiar</button></div>
    <label style="margin-top:12px">Buscar por DNI o apellidos</label><input id="q" value="${esc(R.q)}" autocomplete="off" oninput="R.q=this.value;render()"></div>
   ${res.map(p=>{const n=Object.values(DB.hcs).filter(h=>h.dni===p.dni).length,ps=pulsosSorted(p).filter(x=>x.fi),lp=ps[ps.length-1];
    return `<div class="card"><div class="alert a-info" style="margin-bottom:10px">Paciente conocido: ${n} HC previa(s)${ps.length?' · '+ps.length+' pulso(s), el último: '+esc(pulsoTitle(p,lp))+' ('+fechasPalabras(lp.fi,lp.ff)+')':''}. Se precarga filiación, antecedentes, labs${ps.length?', pulsos':''} y examen previo.</div>
@@ -279,17 +288,17 @@ function vNueva(){const modo=R.modo;
 function createPatient(){const dni=$('#nDni').value.trim().replace(/\s/g,''),nom=up($('#nNom').value).trim().replace(/\s+/g,' ');
   if(!/^[0-9A-Za-z]{6,12}$/.test(dni))return toast('Ingresa un DNI/CE válido');if(!nom)return toast('Ingresa apellidos y nombres');if(DB.patients[dni])return toast('Ese DNI ya existe; búscalo arriba');
   DB.patients[dni]=newPatient(dni,nom);startHC(dni)}
-function startHC(dni){const hc=newHC(dni,R.modo);DB.hcs[hc.id]=hc;save();go('hc',{hid:hc.id,tab:hc.prevId?(hc.tipo==='pulso'?'pulsos':'anam'):'fil'})}
+function startHC(dni){const hc=newHC(dni,R.modo);DB.hcs[hc.id]=hc;save();go('hc',{hid:hc.id,tab:hc.prevId?(hc.tipo==='pulso'?'pulsos':hc.tipo==='tx'?'tx':'anam'):'fil'})}
 
 /* ---- Editor de HC ---- */
-function tabsFor(hc){return [['fil','Filiación'],['anam','Anamnesis'],['ant','Antecedentes'],['labs','Laboratorio'],...(hc.tipo==='pulso'?[['pulsos','Pulsos']]:[]),['inm','Tamizaje'],['inf','Biopsia e informes'],['ex','Examen'],['dx','Diagnóstico'],['doc','Documento'],['ni','Nota de ingreso']]}
+function tabsFor(hc){return [['fil','Filiación'],['anam','Anamnesis'],['ant','Antecedentes'],['labs','Laboratorio'],...(hc.tipo==='pulso'?[['pulsos','Pulsos']]:[]),...(hc.tipo==='tx'?[['tx','Trasplante']]:[]),['inm','Tamizaje'],['inf','Biopsia e informes'],['ex','Examen'],['dx','Diagnóstico'],['doc','Documento'],['ni','Nota de ingreso']]}
 function missing(hc){const p=DB.patients[hc.dni],M=[];if(!hc.hea.trim())M.push('Historia de la enfermedad');if(!hc.fv.pa)M.push('Funciones vitales');if(!lines(hc.dx).length)M.push('Impresión diagnóstica');
-  if(!p.labs.length)M.push('Laboratorio');if(hc.tipo==='pulso'){const act=p.pulsos.find(x=>x.id===hc.pulsoId);if(act&&!act.esquema.trim())M.push('Esquema del pulso actual');
+  if(!p.labs.length)M.push('Laboratorio');if(hc.tipo==='tx'&&!(p.tx&&p.tx.fecha))M.push('Fecha del trasplante');if(hc.tipo==='pulso'){const act=p.pulsos.find(x=>x.id===hc.pulsoId);if(act&&!act.esquema.trim())M.push('Esquema del pulso actual');
     const tz=TAMIZ.slice(0,5).filter(k=>!(p.tamiz[k]||{}).r);if(tz.length)M.push('Tamizaje: '+tz.join(', '))}return M}
 function vHC(){const hc=DB.hcs[R.hid];if(!hc){R.v='inicio';return vInicio()}const p=DB.patients[hc.dni];const tab=R.tab||'fil';
   CUR={hc,preview(){const el=$('#prev');if(el)el.textContent=docText(hc);const ni=$('#niprev');if(ni)ni.textContent=niText(hc);const lt=$('#ltprev');if(lt)lt.innerHTML=labPreviewHTML(p,hc)},click:hcClick,mount(){bar(`<button class="btn" onclick="go('inicio')">← Inicio</button><button class="btn pri" onclick="exportWord('${hc.id}')">Word</button><button class="btn" onclick="exportTxt('${hc.id}')">TXT</button>`);if(tab==='labs')mountLabImport()}};
   const M=missing(hc);
-  const head=`<div class="card"><div class="pt"><div><div class="nm">${esc(p.nombre)}</div><div class="muted">DNI ${esc(p.dni)} · HC ${hc.tipo==='pulso'?'💉 PULSO':'🩺 GENERAL'} · ${fmtD(hc.fecha)}</div></div>
+  const head=`<div class="card"><div class="pt"><div><div class="nm">${esc(p.nombre)}</div><div class="muted">DNI ${esc(p.dni)} · HC ${tipoTxt(hc.tipo,'e')} · ${fmtD(hc.fecha)}</div></div>
    <span class="badge ${M.length?'b-pend':'b-copy'}" title="${esc(M.join(', '))}">${M.length?'Faltan '+M.length:'Completa'}</span></div>${M.length?`<div class="muted" style="margin-top:6px">Falta: ${esc(M.join(' · '))}</div>`:''}</div>
    <div class="tabs">${tabsFor(hc).map(([k,l])=>`<button class="${tab===k?'on':''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}</div>`;
   let body='';
@@ -318,6 +327,7 @@ function vHC(){const hc=DB.hcs[R.hid];if(!hc){R.v='inicio';return vInicio()}cons
   if(tab==='pulsos')body=pulsosTab(hc,p);
   if(tab==='inm')body=inmTab(hc,p);
   if(tab==='ni')body=niTab(hc,p);
+  if(tab==='tx')body=txTab(hc,p);
   if(tab==='inf')body=`<div class="card"><h3>Biopsia renal</h3><div class="grid"><div><label>Fecha</label><input type="date" data-p="p.biopsia.fecha" value="${esc(p.biopsia.fecha)}"></div></div>
    <div style="margin-top:8px">${TA('p.biopsia.texto','Informe (pégalo completo: diagnóstico, microscopía, histoquímica, IF, nota)',10)}</div></div>
    <div class="card"><h3>Imágenes y otros informes</h3><p class="muted" style="margin-top:0">Cuáles salen en la HC se elige en Laboratorio → paso 2.</p>${p.informes.map(r=>`<div class="dx"><div class="grid w2"><div><label>Título</label><input data-inf="${r.id}" data-k="titulo" value="${esc(r.titulo)}" style="text-transform:uppercase" placeholder="ECOGRAFÍA RENAL"></div><div><label>Fecha</label><input type="date" data-inf="${r.id}" data-k="fecha" value="${esc(r.fecha)}"></div></div>
@@ -349,6 +359,10 @@ async function hcClick(a,d){const hc=CUR.hc,p=DB.patients[hc.dni];
   if(a==='pulAdd'){p.pulsos.push({id:uid(),fi:'',ff:'',esquema:'',cfm:'',nota:'',created:Date.now()});return done()}
   if(a==='pulDel'){if(d.id===hc.pulsoId)return toast('Es el pulso de esta HC; no se puede quitar aquí');if(!await ask('¿Eliminar este pulso?'))return;p.pulsos=p.pulsos.filter(x=>x.id!==d.id);return done()}
   if(a==='esq'){const x=p.pulsos.find(y=>y.id===d.id);const v=d.v;x.esquema=up((v.startsWith('+')?(x.esquema.trim()+' '+v):(x.esquema.trim()?x.esquema.trim()+' + '+v:v)).trim());const m=v.match(/CICLOFOSFAMIDA (\d+(?:\.\d+)?) ?(G|MG)/);if(m&&!x.cfm)x.cfm=String(m[2]==='G'?parseFloat(m[1])*1000:m[1]);return done()}
+  if(a==='regAdd'){const L=txRegs(p),last=L[L.length-1];p.tx.regs.push({id:uid(),fase:d.v||'',farm:last?last.farm:'',desde:'',hasta:'',motivo:''});return done()}
+  if(a==='regDel'){if(!await ask('¿Quitar este régimen?'))return;p.tx.regs=p.tx.regs.filter(r=>r.id!==d.id);return done()}
+  if(a==='regFase'){const r=p.tx.regs.find(y=>y.id===d.id);r.fase=d.v;return done()}
+  if(a==='regDrug'){const r=p.tx.regs.find(y=>y.id===d.id);r.farm=up((r.farm.trim()?r.farm.trim()+' + ':'')+d.v);return done()}
   if(a==='procAdd'){p.ant.proc=p.ant.proc||[];p.ant.proc.push({id:uid(),f:'',n:d.v||'',d:''});return done()}
   if(a==='procDel'){p.ant.proc=(p.ant.proc||[]).filter(x=>x.id!==d.id);return done()}
   if(a==='infAdd'){p.informes.push({id:uid(),titulo:'',fecha:'',texto:'',res:'',img:true,created:Date.now()});return done()}
@@ -411,6 +425,23 @@ function pulsosTab(hc,p){const ps=pulsosSorted(p);const act=p.pulsos.find(x=>x.i
     <div class="muted" style="margin-top:6px">En el texto: ${esc(pulsoTitle(p,x))} — ${esc(fechasPalabras(x.fi,x.ff)||'sin fechas')}</div></div>`}).join('')}
    <button class="btn sm" data-act="pulAdd">+ Agregar pulso</button></div>`}
 
+/* ---- pestaña Trasplante ---- */
+const TX_FASES=['INDUCCIÓN','MANTENIMIENTO','TRATAMIENTO DE RECHAZO','CONVERSIÓN / CAMBIO'];
+const TX_DRUGS=['BASILIXIMAB 20 MG D0 Y D4','TIMOGLOBULINA','METILPREDNISOLONA','TACROLIMUS','MICOFENOLATO','PREDNISONA','EVEROLIMUS','CICLOSPORINA','AZATIOPRINA','RITUXIMAB','PLASMAFÉRESIS','IGIV'];
+function txTab(hc,p){const T=p.tx;const regs=txRegs(p).concat(T.regs.filter(r=>!((r.farm||'').trim()||(r.fase||'').trim())));
+  return `<div class="card"><h3>Trasplante renal</h3><div class="grid"><div><label>Fecha del trasplante</label><input type="date" data-txf="fecha" value="${esc(T.fecha)}"></div>
+   <div><label>Donante</label><select data-txf="donante"><option value="">—</option>${['DONANTE VIVO RELACIONADO','DONANTE VIVO NO RELACIONADO','DONANTE CADAVÉRICO'].map(o=>`<option ${T.donante===o?'selected':''}>${o}</option>`).join('')}</select></div></div>
+   <label style="margin-top:8px">Detalle (opcional)</label><input data-txf="det" value="${esc(T.det)}" style="text-transform:uppercase" placeholder="HERMANO · INJERTO EN FID · HLA / PRA…">
+   <p class="muted">La fecha aparece como columna vertical “TX RENAL” en la tabla de labs (Laboratorio → paso 2, botón 🔁 Trasplante: creatinina, proteinuria 24 h y nivel de tacrolimus).</p></div>
+  <div class="card"><h3>Regímenes de inmunosupresión</h3><p class="muted" style="margin-top:0">Una fila por protocolo. Agrégalos en cualquier orden: se ordenan por fecha de inicio. Sin fecha “Hasta” = a la fecha.</p>
+   ${regs.map(r=>`<div class="dx"><div class="pt"><div class="chips">${TX_FASES.map(f=>`<button class="chip ${r.fase===f?'on':''}" data-act="regFase" data-id="${r.id}" data-v="${f}">${f}</button>`).join('')}</div><button class="btn sm bad" data-act="regDel" data-id="${r.id}">✕</button></div>
+    <label style="margin-top:8px">Fase / protocolo</label><input data-reg="${r.id}" data-k="fase" value="${esc(r.fase)}" style="text-transform:uppercase">
+    <label style="margin-top:8px">Fármacos y dosis</label><input data-reg="${r.id}" data-k="farm" value="${esc(r.farm)}" style="text-transform:uppercase" placeholder="TACROLIMUS 4 MG C/12H + MICOFENOLATO 1 G C/12H + PREDNISONA 5 MG/D">
+    <div class="chips" style="margin-top:6px">${TX_DRUGS.map(c=>`<button class="chip" data-act="regDrug" data-id="${r.id}" data-v="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>
+    <div class="grid" style="margin-top:8px"><div><label>Desde</label><input type="date" data-reg="${r.id}" data-k="desde" value="${esc(r.desde)}"></div><div><label>Hasta</label><input type="date" data-reg="${r.id}" data-k="hasta" value="${esc(r.hasta)}"></div></div>
+    <label style="margin-top:8px">Motivo de cambio (opcional)</label><input data-reg="${r.id}" data-k="motivo" value="${esc(r.motivo)}" style="text-transform:uppercase" placeholder="RECHAZO AGUDO / TOXICIDAD / INFECCIÓN CMV…"></div>`).join('')||'<div class="muted">Sin regímenes registrados.</div>'}
+   <div class="row" style="margin-top:8px"><button class="btn sm pri" data-act="regAdd">+ Agregar régimen</button></div></div>`}
+
 /* ---- pestaña Tamizaje ---- */
 function inmTab(hc,p){return `<div class="card"><h3>Tamizaje pre-inmunosupresión</h3><p class="muted" style="margin-top:0">Se llena solo con las serologías de los PDF del ESSI. La inmunología (ANA, ANCA, C3/C4…) ahora está en Laboratorio.${hc.tipo==='pulso'?' En una HC de pulso, los 5 primeros salen como “falta” si están vacíos.':''}</p>
    ${TAMIZ.map(k=>`<div class="grid" style="grid-template-columns:1.3fr 1fr 150px;align-items:end;margin-bottom:6px"><div style="font-weight:600;font-size:14px">${k}</div><input data-tz="${k}" data-k="r" value="${esc((p.tamiz[k]||{}).r||'')}" placeholder="NO REACTIVO" style="text-transform:uppercase"><input type="date" data-tz="${k}" data-k="f" value="${esc((p.tamiz[k]||{}).f||'')}"></div>`).join('')}</div>`}
@@ -463,7 +494,7 @@ function revExtraHTML(S,stateName,pendLabel){return `${(S.texts||[]).length?`<h4
 function vPacientes(){const q=deacc(R.q||'');const ps=Object.values(DB.patients).filter(p=>!q||p.dni.includes(q)||deacc(p.nombre).includes(q)).sort((a,b)=>a.nombre.localeCompare(b.nombre));
   return `<div class="card"><h2>Pacientes (${Object.keys(DB.patients).length})</h2><input id="pq" placeholder="Buscar" value="${esc(R.q||'')}" oninput="R.q=this.value;const c=this.selectionStart;render();const i=$('#pq');i.focus();i.setSelectionRange(c,c)"></div>
   ${ps.map(p=>{const hs=Object.values(DB.hcs).filter(h=>h.dni===p.dni).sort((a,b)=>b.fecha.localeCompare(a.fecha));return `<div class="card"><div class="pt"><div><div class="nm">${esc(p.nombre)}</div><div class="muted">DNI ${esc(p.dni)} · ${hs.length} HC · ${p.pulsos.filter(x=>x.fi).length} pulso(s) · ${p.labs.length} fecha(s) de labs</div></div><div class="row"><button class="btn sm" onclick="changeDni('${esc(p.dni)}')">Cambiar DNI</button><button class="btn sm bad" onclick="delPatient('${esc(p.dni)}')">Eliminar</button></div></div>
-   ${hs.map(h=>`<div class="pt" style="border-top:1px solid var(--line);padding:6px 0;margin-top:6px"><span>${fmtD(h.fecha)} · ${h.tipo==='pulso'?'Pulso':'General'}</span><div class="row"><button class="btn sm" onclick="go('hc',{hid:'${h.id}'})">Abrir</button><button class="btn sm bad" onclick="delHC('${h.id}')">✕</button></div></div>`).join('')}</div>`}).join('')||'<div class="card muted">Sin pacientes.</div>'}`}
+   ${hs.map(h=>`<div class="pt" style="border-top:1px solid var(--line);padding:6px 0;margin-top:6px"><span>${fmtD(h.fecha)} · ${tipoTxt(h.tipo)}</span><div class="row"><button class="btn sm" onclick="go('hc',{hid:'${h.id}'})">Abrir</button><button class="btn sm bad" onclick="delHC('${h.id}')">✕</button></div></div>`).join('')}</div>`}).join('')||'<div class="card muted">Sin pacientes.</div>'}`}
 function askText(msg,val,ok='Guardar'){return new Promise(res=>{const o=document.createElement('div');o.className='modal';
   o.innerHTML=`<div class="mbox"><p>${esc(msg)}</p><input id="askIn" value="${esc(val||'')}" inputmode="numeric" autocomplete="off" style="margin:8px 0 12px"><div class="row" style="justify-content:flex-end"><button class="btn" data-r="0">Cancelar</button><button class="btn pri" data-r="1">${esc(ok)}</button></div></div>`;
   o.addEventListener('click',e=>{const b=e.target.closest('button');if(b||e.target===o){const v=$('#askIn').value;o.remove();res(b&&b.dataset.r==='1'?v:null)}});document.body.appendChild(o);setTimeout(()=>{const i=$('#askIn');if(i){i.focus();i.select()}},50)})}
@@ -481,7 +512,7 @@ function vAjustes(){const s=DB.settings;
   <div class="card"><h3>Respaldo</h3><p class="muted" style="margin-top:0">Último: ${s.lastBackup?new Date(s.lastBackup).toLocaleString('es-PE'):'nunca'} · ${(bytes/1024).toFixed(0)} KB</p>
    <div class="row"><button class="btn pri" onclick="exportBackup()">Exportar respaldo</button><label class="btn" style="margin:0;color:var(--ink);font-size:16px">Importar<input type="file" accept=".json,application/json" style="display:none" onchange="importBackup(this.files[0])"></label></div></div>
   <div class="card"><h3>Zona de riesgo</h3><button class="btn bad" onclick="wipe()">Borrar todos los datos</button></div>
-  <p class="muted">HC Nefro v2.1 · Plantillas editables: valídalas con el servicio.</p>`}
+  <p class="muted">HC Nefro v2.2 · Plantillas editables: valídalas con el servicio.</p>`}
 
 /* =====================================================================
    EXPORTAR
@@ -520,7 +551,7 @@ function docXML(hc){const parts=[];docBlocks(hc).forEach(b=>{switch(b.t){
   case'note':b.items.forEach(i=>parts.push(par(run(up(i),{b:true,color:'1F5F8B'}))));break;
   case'kv':{const w1=b.wide?2300:3000,w2=W-w1;parts.push(tbl([w1,w2],b.rows.map(([k,v])=>`<w:tr>${cell(w1,cp(b.wide?k:k,{b:true,jc:b.wide?'center':undefined}),{fill:b.wide?'F2F2F2':undefined})}${cell(w2,cp(up(v||''),{jc:b.wide?'both':undefined}))}</w:tr>`)));break}
   case'vtab':parts.push(vtabXML(b.tb));break;
-  case'grid':{const n=b.cols.length,cw=Math.floor(W/n);parts.push(tbl(Array(n).fill(cw),[`<w:tr>${b.cols.map(c=>cell(cw,cp(c,{b:true,sz:16,jc:'center'}),{fill:'D9E2F3'})).join('')}</w:tr>`,...b.rows.map(r=>`<w:tr>${r.map(v=>cell(cw,cp(v||'',{sz:16,jc:'center'}))).join('')}</w:tr>`)]));break}}});
+  case'grid':{const n=b.cols.length,cw=Math.floor(W/n),ws=b.w||Array(n).fill(cw);parts.push(tbl(ws,[`<w:tr>${b.cols.map((c,i)=>cell(ws[i],cp(c,{b:true,sz:16,jc:'center'}),{fill:'D9E2F3'})).join('')}</w:tr>`,...b.rows.map(r=>`<w:tr>${r.map((v,i)=>cell(ws[i],cp(v||'',{sz:16,jc:b.w&&i<2?undefined:'center'}))).join('')}</w:tr>`)]));break}}});
   return parts.join('')}
 function exportWord(id){const hc=DB.hcs[id],p=DB.patients[hc.dni];
   const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
