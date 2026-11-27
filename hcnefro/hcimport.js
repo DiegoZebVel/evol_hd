@@ -82,10 +82,14 @@ function parseHCBlocks(blocks){
       // tamizaje
       if(nk(rows[0][0].x)==='EXAMEN'&&rows[0].length===3&&/RESULTADO/.test(nz(rows[0][1].x))){rows.slice(1).forEach(r=>{if(r.length>=3&&r[1].x.trim())R.tamiz[up(r[0].x.trim())]={r:up(r[1].x.trim()),f:parseDate(r[2].x)}});return}
       // tabla de laboratorio horizontal (formato antiguo)
-      if(nk(rows[0][0].x)==='FECHA'){const H=rows[0].map(c=>mapHeader(c.x));
+      if(nk(rows[0][0].x)==='FECHA'){const ctxO=/ORINA/.test(nz(lastTitle))?'ORINA':null;const H=rows[0].map((c,i)=>{if(i===0)return null;const m=mapHeader(c.x);if(m)return m;const k=rowKey(c.x,ctxO);return k?[k]:null});
         rows.slice(1).forEach(r=>{const span=r.reduce((s,c)=>s+c.span,0);const first=r[0].x;const fecha=parseDate(first);
           const txt=r.map(c=>c.x).join(' ').trim();if(!txt)return;
-          if(/PULSO/.test(nz(txt))&&(!fecha||r.length<=2)){const pu=parsePulso(txt);if(pu)R.pulsos.push(pu);return}
+          if(/PULSO|TX RENAL/.test(nz(txt))&&(!fecha||r.length<=2)){const tx=hdrTx(txt);if(tx&&tx.fecha){R.tx.fecha=tx.fecha;if(tx.donante)R.tx.donante=tx.donante;return}
+            const m=nz(txt).match(/^(\d{1,2})\s*°\s*PULSO\s*·\s*(\d{1,2}-\d{1,2}-\d{2,4})\s*(?:·\s*(.*))?$/);
+            if(m){const esq=(m[3]||'').replace(/\bMTP\b/g,'METILPREDNISOLONA').replace(/\bCFM\b/g,'CICLOFOSFAMIDA').replace(/\bRTX\b/g,'RITUXIMAB').replace(/\bMMF\b/g,'MICOFENOLATO').replace(/\bX(\d+)\b/g,'X $1 DIAS');
+              const c=esq.match(/CICLOFOSFAMIDA\s+(\d+(?:\.\d+)?)\s*(G|MG)/);R.pulsos.push({num:m[1],fi:parseDate(m[2].replace(/-/g,'/')),ff:'',esquema:esq,cfm:c?String(c[2]==='G'?parseFloat(c[1])*1000:c[1]):''});return}
+            const pu=parsePulso(txt);if(pu)R.pulsos.push(pu);return}
           if(r.length<rows[0].length&&r.length<=2){if(fecha&&r.length===2)addLab(fecha,{},up(r[1].x.replace(/\s+/g,' ')));else if(!fecha){const d2=parseDate(txt);if(d2)addLab(d2,{},up(txt.replace(/\s+/g,' ')))}return}
           if(!fecha)return;const items={};let ci=0;r.forEach((c,i)=>{const keys=H[ci];ci+=c.span;if(i===0||!keys||!c.x.trim())return;let v=c.x.replace(/\s+/g,' ').trim();
             const parts=keys.length>1?v.split('/').map(s=>s.trim()):[v];if(parts.length===keys.length)keys.forEach((k,j)=>{items[k]=up(parts[j].replace(new RegExp('^'+k+'\\s+','i'),''))});else items[keys[0]]=up(v)});

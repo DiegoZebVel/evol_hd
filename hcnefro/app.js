@@ -122,7 +122,15 @@ function selDates(p,hc,keys){const S=selOf(hc),M=labMap(p,hc.fecha);return Objec
 function pulAbbr(x){const u=deacc(x.esquema||'');const a=[];if(/METILPRED|MTP|BOLO/.test(u))a.push('MTP');if(/CICLOFOSF|CFM|CYC/.test(u))a.push('CFM');if(/RITUX|RTX/.test(u))a.push('RTX');return a.join('+')||'PULSO'}
 function pulNum(p,x){const n=parseInt(x.num);if(n>0)return String(n);return String(pulsosSorted(p).findIndex(y=>y.id===x.id)+1)}
 function d6(iso){const[y,m,d]=iso.split('-');return d+'-'+m+'-'+y.slice(2)}
-function pulLabel(p,x){return pulNum(p,x)+'° '+pulAbbr(x)+' · '+d6(x.fi)}
+const DRUGAB=[[/METILPRED|\bMTP\b/,'MTP'],[/CICLOFOSF|\bCFM\b|\bCYF\b/,'CFM'],[/RITUX|\bRTX\b/,'RTX'],[/MICOFEN|\bMMF\b/,'MMF'],[/DEXAMET/,'DXM'],[/PREDNIS/,'PDN']];
+function pulDosis(x){const u=deacc(x.esquema||'').replace(/\s+/g,' ').trim();const out=[];
+  u.split(/\s\+\s|\s\+|\+\s|\+|\sY\s/).map(t=>t.trim()).filter(Boolean).forEach(t=>{const ab=(DRUGAB.find(([re])=>re.test(t))||[])[1];
+    const m=t.match(/(\d+(?:[.,]\d+)?)\s*(MG|G|GR|GRS)\b/);const dose=m?(m[1].replace(',','.')+' '+(m[2]==='MG'?'MG':'G')):'';
+    const dd=(t.match(/X\s*(\d+)\s*(?:D[IÍ]AS?|DOSIS)?/)||[])[1];const via=/\bEV\b|\bIV\b/.test(t)?' EV':/\bVO\b/.test(t)?' VO':'';
+    if(ab||dose)out.push(((ab||t.replace(/\s*\d.*$/,''))+(dose?' '+dose:'')+via+(dd?' X'+dd:'')).trim())});
+  if(+x.cfm>0&&!out.some(t=>/^CFM \d/.test(t))){const i=out.findIndex(t=>/^CFM/.test(t));const c='CFM '+x.cfm+' MG';if(i>=0)out[i]=c;else out.push(c)}
+  return out.join(' + ')||up(x.esquema||'')}
+function pulLabel(p,x){const ds=pulDosis(x);return pulNum(p,x)+'° PULSO · '+d6(x.fi)+(ds?' · '+ds:'')}
 function labBuild(p,hc){const S=selOf(hc),keys=selKeys(p,hc),M=labMap(p,hc.fecha);
   const G={main:[],ori:[],inm:[]};keys.slice().sort(keyCmp).forEach(k=>G[tblOf(k)].push(k));const tables=[];
   ['main','ori','inm'].forEach(g=>{const ks=G[g];if(!ks.length)return;const ds=selDates(p,hc,ks);
@@ -134,8 +142,12 @@ function labBuild(p,hc){const S=selOf(hc),keys=selKeys(p,hc),M=labMap(p,hc.fecha
   const notas=Object.keys(M).filter(f=>(!S.desde||f>=S.desde)&&!S.off.includes(f)&&M[f].nota.length).sort().map(f=>fmtD(f)+': '+M[f].nota.join(' / '));
   return {tables,notas}}
 /* vista previa HTML de las tablas (igual que en el Word) */
+function hTabHTML(t){const n=t.keys.length;
+  const head=`<tr><th>Fecha</th>${t.keys.map(k=>`<th>${esc(rlab(k))}</th>`).join('')}</tr>`;
+  const rows=t.cols.map(c=>c.t==='p'?`<tr><td colspan="${n+1}" class="pr">${esc(c.txt)}</td></tr>`:`<tr><td>${d6(c.f)}</td>${t.keys.map(k=>{const x=t.val(k,c.f);return `<td>${x.b?'<b>'+esc(x.v)+'</b>':esc(x.v)}</td>`}).join('')}</tr>`).join('');
+  return `<h4>${t.title}</h4><div class="ltw"><table class="lt">${head}${rows}</table></div>`}
 function labPreviewHTML(p,hc){const lb=labBuild(p,hc);if(!lb.tables.length)return '<div class="muted">Nada elegido todavía.</div>';
-  return lb.tables.map(t=>{const n=t.keys.length;
+  return lb.tables.map(t=>{const n=t.keys.length;if(t.cols.some(c=>c.t==='p'))return hTabHTML(t);
     const head=`<tr><th>Parámetro</th>${t.cols.map(c=>c.t==='p'?`<th class="pu" rowspan="${n+1}"><span>${esc(c.txt)}</span></th>`:`<th>${c.f.slice(8)}-${c.f.slice(5,7)}<br>${c.f.slice(2,4)}</th>`).join('')}</tr>`;
     const rows=t.keys.map(k=>`<tr><td>${esc(rlab(k))}</td>${t.cols.filter(c=>c.t==='d').map(c=>{const x=t.val(k,c.f);return `<td>${x.b?'<b>'+esc(x.v)+'</b>':esc(x.v)}</td>`}).join('')}</tr>`).join('');
     return `<h4>${t.title}</h4><div class="ltw"><table class="lt">${head}${rows}</table></div>`}).join('')+(lb.notas.length?`<h4>Notas</h4><pre class="note">${esc(lb.notas.join('\n'))}</pre>`:'')}
@@ -454,6 +466,13 @@ function niTab(hc,p){niOf(hc);return `<div class="card"><h3>Nota de ingreso a Ne
 function exportNiTxt(id){const hc=DB.hcs[id],p=DB.patients[hc.dni];saveFile(new Blob(['﻿'+niText(hc).replace(/\r?\n/g,'\r\n')],{type:'text/plain;charset=utf-8'}),'NOTA INGRESO '+p.nombre.replace(/[^A-ZÑÁÉÍÓÚ ]/gi,'').trim()+' '+hc.fecha+'.txt')}
 
 /* ---- Word: tabla vertical (parámetros en filas, fechas en columnas, pulsos en amarillo) ---- */
+function hTabXML(t){const FW=1150,n=t.keys.length,TW=W;let cw=Math.floor((TW-FW)/Math.max(n,1));const ws=[FW,...t.keys.map(()=>cw)];ws[ws.length-1]+=TW-ws.reduce((a,b)=>a+b,0);
+  const sz=n>9?13:15;const lp=(tx,o={})=>`<w:p><w:pPr><w:keepNext/><w:spacing w:after="0"/>${o.jc?`<w:jc w:val="${o.jc}"/>`:''}<w:rPr><w:sz w:val="${o.sz||sz}"/></w:rPr></w:pPr>${run(tx,{b:o.b,sz:o.sz||sz})}</w:p>`;
+  const tc=(w,inner,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span?`<w:gridSpan w:val="${o.span}"/>`:''}${o.bd?`<w:tcBorders><w:top w:val="single" w:sz="12" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="12" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="12" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="12" w:space="0" w:color="000000"/></w:tcBorders>`:''}${o.fill?`<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>`:''}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
+  const head=`<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>${tc(FW,lp('FECHA',{b:true,jc:'center'}),{fill:'D9D9D9'})}${t.keys.map((k,i)=>tc(ws[i+1],lp(rlab(k),{b:true,jc:'center'}),{fill:'D9D9D9'})).join('')}</w:tr>`;
+  const rows=t.cols.map(c=>c.t==='p'?`<w:tr><w:trPr><w:cantSplit/></w:trPr>${tc(TW,lp(c.txt,{b:true,jc:'center',sz:sz+1}),{span:n+1,fill:'FFFF00',bd:true})}</w:tr>`
+    :`<w:tr><w:trPr><w:cantSplit/></w:trPr>${tc(FW,lp(d6(c.f),{jc:'center'}))}${t.keys.map((k,i)=>{const x=t.val(k,c.f);return tc(ws[i+1],lp(x.v,{b:x.b,jc:'center'}))}).join('')}</w:tr>`).join('');
+  return `<w:tbl><w:tblPr><w:tblW w:w="${TW}" w:type="dxa"/>${BORD}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="40" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(x=>`<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>${head}${rows}</w:tbl>${par('',{after:60})}`}
 function vtabXML(t){const FW=1450,MAXW=9495-FW;
   const lp=(tx,sz,b,jc)=>`<w:p><w:pPr><w:keepNext/><w:spacing w:after="0"/>${jc?`<w:jc w:val="${jc}"/>`:''}</w:pPr>${run(tx,{b,sz})}</w:p>`;
   const wOf=c=>c.t==='p'?295:Math.max(385,Math.min(1500,Math.max(0,...t.keys.map(k=>String(t.val(k,c.f).v).length))*66+70));
@@ -512,7 +531,7 @@ function vAjustes(){const s=DB.settings;
   <div class="card"><h3>Respaldo</h3><p class="muted" style="margin-top:0">Último: ${s.lastBackup?new Date(s.lastBackup).toLocaleString('es-PE'):'nunca'} · ${(bytes/1024).toFixed(0)} KB</p>
    <div class="row"><button class="btn pri" onclick="exportBackup()">Exportar respaldo</button><label class="btn" style="margin:0;color:var(--ink);font-size:16px">Importar<input type="file" accept=".json,application/json" style="display:none" onchange="importBackup(this.files[0])"></label></div></div>
   <div class="card"><h3>Zona de riesgo</h3><button class="btn bad" onclick="wipe()">Borrar todos los datos</button></div>
-  <p class="muted">HC Nefro v2.2 · Plantillas editables: valídalas con el servicio.</p>`}
+  <p class="muted">HC Nefro v2.3 · Plantillas editables: valídalas con el servicio.</p>`}
 
 /* =====================================================================
    EXPORTAR
@@ -550,7 +569,7 @@ function docXML(hc){const parts=[];docBlocks(hc).forEach(b=>{switch(b.t){
   case'num':b.items.forEach((i,n)=>parts.push(par(run((n+1)+'.  ',{b:true})+run(up(i)),{ind:360,hang:300,after:20})));break;
   case'note':b.items.forEach(i=>parts.push(par(run(up(i),{b:true,color:'1F5F8B'}))));break;
   case'kv':{const w1=b.wide?2300:3000,w2=W-w1;parts.push(tbl([w1,w2],b.rows.map(([k,v])=>`<w:tr>${cell(w1,cp(b.wide?k:k,{b:true,jc:b.wide?'center':undefined}),{fill:b.wide?'F2F2F2':undefined})}${cell(w2,cp(up(v||''),{jc:b.wide?'both':undefined}))}</w:tr>`)));break}
-  case'vtab':parts.push(vtabXML(b.tb));break;
+  case'vtab':parts.push(b.tb.cols.some(c=>c.t==='p')?hTabXML(b.tb):vtabXML(b.tb));break;
   case'grid':{const n=b.cols.length,cw=Math.floor(W/n),ws=b.w||Array(n).fill(cw);parts.push(tbl(ws,[`<w:tr>${b.cols.map((c,i)=>cell(ws[i],cp(c,{b:true,sz:16,jc:'center'}),{fill:'D9E2F3'})).join('')}</w:tr>`,...b.rows.map(r=>`<w:tr>${r.map((v,i)=>cell(ws[i],cp(v||'',{sz:16,jc:b.w&&i<2?undefined:'center'}))).join('')}</w:tr>`)]));break}}});
   return parts.join('')}
 function exportWord(id){const hc=DB.hcs[id],p=DB.patients[hc.dni];
